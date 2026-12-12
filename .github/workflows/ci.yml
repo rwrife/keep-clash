@@ -59,12 +59,23 @@ jobs:
       - name: Measure shield LOD switching in rendered frames
         run: |
           KEEP_CLASH_CAPTURE_DIR="$RUNNER_TEMP/keep-captures" xvfb-run -a -s '-screen 0 1280x960x24' "$RUNNER_TEMP/godot" --rendering-driver opengl3 --path . -s res://tools/capture_shield_lod.gd
+      - name: Capture adaptive UI journeys at phone, tablet and desktop sizes
+        run: |
+          mkdir -p "$RUNNER_TEMP/ui-captures"
+          KEEP_CLASH_CAPTURE_DIR="$RUNNER_TEMP/ui-captures" xvfb-run -a -s '-screen 0 2000x1500x24' "$RUNNER_TEMP/godot" --rendering-driver opengl3 --path . -s res://tools/capture_ui_journeys.gd
       - name: Upload keep and shield render captures
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: keep-render-captures
           path: ${{ runner.temp }}/keep-captures/*.png
+          if-no-files-found: ignore
+      - name: Upload adaptive UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-ui-journeys
+          path: ${{ runner.temp }}/ui-captures/*.png
           if-no-files-found: ignore
 
   windows-load:
@@ -83,7 +94,11 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$GODOT_BASE_URL/Godot_v${GODOT_VERSION}_win64.exe.zip"
           curl -fsSL -o "$RUNNER_TEMP/SHA512-SUMS.txt" "$GODOT_BASE_URL/SHA512-SUMS.txt"
           (cd "$RUNNER_TEMP" && grep -F " Godot_v${GODOT_VERSION}_win64.exe.zip" SHA512-SUMS.txt | sed "s|Godot_v${GODOT_VERSION}_win64.exe.zip|godot.zip|" | sha512sum -c -)
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+      - name: Unpack pinned editor
+        shell: pwsh
+        run: Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'godot.zip') -DestinationPath (Join-Path $env:RUNNER_TEMP 'godot')
+      - name: Locate pinned editor
+        run: |
           exe=$(ls "$RUNNER_TEMP"/godot/Godot_v*_win64_console.exe)
           echo "GODOT_EXE=$exe" >> "$GITHUB_ENV"
           "$exe" --headless --version
