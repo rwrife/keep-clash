@@ -1,0 +1,60 @@
+name: Windows portable build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+  GODOT_BASE_URL: https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+
+jobs:
+  windows-portable:
+    name: Export Windows portable build
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Download pinned editor and export templates
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/templates"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$GODOT_BASE_URL/Godot_v${GODOT_VERSION}_win64.exe.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$GODOT_BASE_URL/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/SHA512-SUMS.txt" "$GODOT_BASE_URL/SHA512-SUMS.txt"
+          (cd "$RUNNER_TEMP" && grep -F " Godot_v${GODOT_VERSION}_win64.exe.zip" SHA512-SUMS.txt | sed "s|Godot_v${GODOT_VERSION}_win64.exe.zip|godot.zip|" | sha512sum -c -)
+          (cd "$RUNNER_TEMP" && grep -F " Godot_v${GODOT_VERSION}_export_templates.tpz" SHA512-SUMS.txt | sed "s|Godot_v${GODOT_VERSION}_export_templates.tpz|templates.tpz|" | sha512sum -c -)
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
+          template_version="${GODOT_VERSION%-stable}.stable"
+          templates_dir="$(cygpath -u "$APPDATA")/Godot/export_templates/${template_version}"
+          mkdir -p "$templates_dir"
+          cp -R "$RUNNER_TEMP/templates/templates/." "$templates_dir/"
+          exe=$(ls "$RUNNER_TEMP"/godot/Godot_v*_win64_console.exe)
+          echo "GODOT_EXE=$exe" >> "$GITHUB_ENV"
+          "$exe" --headless --version
+      - name: Import project and run tests
+        run: |
+          "$GODOT_EXE" --headless --path . --import --quit
+          "$GODOT_EXE" --headless --path . -s res://addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+      - name: Export and package Windows Desktop
+        run: |
+          mkdir -p build/windows
+          "$GODOT_EXE" --headless --path . --export-release "Windows Desktop" build/windows/keep-clash.exe
+      - name: Archive portable build
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/* -DestinationPath build/keep-clash-windows.zip -CompressionLevel Optimal
+      - name: Upload portable build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keep-clash-windows-${{ github.ref_name }}
+          path: build/keep-clash-windows.zip
+          if-no-files-found: error
