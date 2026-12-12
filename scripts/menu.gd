@@ -183,9 +183,15 @@ func _render_home(column: VBoxContainer) -> void:
 	var keys := PackedStringArray()
 	for code in GameSession.settings.values["bindings"]["shield_cw"]["keys"]:
 		keys.append(OS.get_keycode_string(int(code)))
-	_label(column, "Steer right: %s | Escape: pause | drag: touch" % ", ".join(keys))
+	_label(column, input_prompt(OS.get_name(), keys))
 	_label(column, "Bump: Space / right mouse / pad A / on-screen button. Tap just before impact.")
 	_label(column, "Hit SPLIT, SPEED or SHRINK targets for temporary arena effects.")
+
+
+static func input_prompt(platform: String, key_names: PackedStringArray) -> String:
+	if platform in ["Android", "iOS"]:
+		return "TOUCH: drag to steer · tap BUMP to bump · system back pauses"
+	return "KEYBOARD: %s to steer · GAMEPAD: stick to steer · Space / right mouse / A: BUMP" % ", ".join(key_names)
 
 
 func _show_backup(importing: bool) -> void:

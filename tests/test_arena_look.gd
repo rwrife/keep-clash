@@ -278,6 +278,20 @@ func test_camera_shake_decays_and_restores_exact_framing() -> void:
 	assert_eq(camera.rotation, rotation, "shake must never change aiming orientation")
 
 
+func test_reduced_motion_disables_impact_particles_and_camera_shake() -> void:
+	var settings := ProfileStore.default_settings()
+	settings["reduced_motion"] = true
+	GameSession.settings.apply(settings)
+	var arena := _arena()
+	arena._on_match_event({"kind": "wall", "seat": 0, "wall": 0})
+	assert_eq(arena._next_impact, 0)
+	assert_eq(arena._shake_remaining, 0.0)
+	assert_eq(arena._shake_strength, 0.0)
+	for burst in arena._impact_pool:
+		assert_false(burst.emitting)
+	GameSession.settings.apply(ProfileStore.default_settings())
+
+
 func test_visual_shake_does_not_change_mouse_aim() -> void:
 	var arena := _arena()
 	var camera: Camera3D = arena._camera
