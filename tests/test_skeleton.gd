@@ -50,6 +50,36 @@ func test_export_presets_have_no_credentials() -> void:
 		assert_false(text.contains(key), "preset must not reference credential key: " + key)
 
 
+func test_generated_icons_are_wired_to_platform_presets() -> void:
+	var config := ConfigFile.new()
+	assert_eq(config.load("res://export_presets.cfg"), OK)
+	var expected := {
+		"preset.0.options": {"application/icon": "res://AppStore/icon.ico"},
+		"preset.1.options": {
+			"launcher_icons/main_192": "res://AppStore/icon.png",
+			"launcher_icons/adaptive_foreground_432": "res://AppStore/icon-adaptive-foreground.png",
+			"launcher_icons/adaptive_background_432": "res://AppStore/icon-adaptive-background.png",
+		},
+		"preset.2.options": {
+			"icons/iphone_120": "res://AppStore/icon.png",
+			"icons/iphone_120_2x": "res://AppStore/icon.png",
+			"icons/iphone_180": "res://AppStore/icon.png",
+			"icons/ipad_152": "res://AppStore/icon.png",
+			"icons/ipad_167": "res://AppStore/icon.png",
+			"icons/app_store_1024": "res://AppStore/icon.png",
+		},
+	}
+	for section in expected:
+		for option in expected[section]:
+			var path: String = config.get_value(section, option, "")
+			assert_eq(path, expected[section][option], "%s %s" % [section, option])
+			assert_true(FileAccess.file_exists(path), "missing icon resource: " + path)
+
+
+func test_ui_journey_capture_script_loads() -> void:
+	assert_not_null(load("res://tools/capture_ui_journeys.gd"))
+
+
 func test_zero_network_contract() -> void:
 	var file := FileAccess.open("res://docs/toolchain.json", FileAccess.READ)
 	if file == null:
