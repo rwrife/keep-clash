@@ -15,6 +15,7 @@ exports/
 *.apk
 *.aab
 *.ipa
+.worktrees/
 # Secrets and local overrides
 .env
 *.keystore

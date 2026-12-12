@@ -1,0 +1,68 @@
+name: Windows portable build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+  GODOT_BASE_URL: https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+
+jobs:
+  windows-portable:
+    name: Export Windows portable build
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Download pinned editor and export templates
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/templates"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$GODOT_BASE_URL/Godot_v${GODOT_VERSION}_win64.exe.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$GODOT_BASE_URL/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/SHA512-SUMS.txt" "$GODOT_BASE_URL/SHA512-SUMS.txt"
+          (cd "$RUNNER_TEMP" && grep -F " Godot_v${GODOT_VERSION}_win64.exe.zip" SHA512-SUMS.txt | sed "s|Godot_v${GODOT_VERSION}_win64.exe.zip|godot.zip|" | sha512sum -c -)
+          (cd "$RUNNER_TEMP" && grep -F " Godot_v${GODOT_VERSION}_export_templates.tpz" SHA512-SUMS.txt | sed "s|Godot_v${GODOT_VERSION}_export_templates.tpz|templates.tpz|" | sha512sum -c -)
+      - name: Install pinned editor and export templates
+        shell: pwsh
+        run: |
+          $godotDir = Join-Path $env:RUNNER_TEMP 'godot'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'godot.zip') -DestinationPath $godotDir
+          $templateZip = Join-Path $env:RUNNER_TEMP 'templates.zip'
+          Move-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'templates.tpz') -Destination $templateZip
+          $templateExtract = Join-Path $env:RUNNER_TEMP 'templates'
+          Expand-Archive -LiteralPath $templateZip -DestinationPath $templateExtract
+          $templateVersion = $env:GODOT_VERSION -replace '-', '.'
+          $templateDir = Join-Path $env:APPDATA "Godot\export_templates\$templateVersion"
+          New-Item -ItemType Directory -Force -Path $templateDir | Out-Null
+          Copy-Item -Path (Join-Path $templateExtract 'templates\*') -Destination $templateDir -Recurse -Force
+      - name: Import, test, export and package Windows Desktop
+        shell: pwsh
+        run: |
+          $godot = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'godot') -Filter 'Godot_v*_win64_console.exe' -File | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $godot) { throw 'Pinned Godot console editor was not found.' }
+          & $godot --headless --version
+          & $godot --headless --path . --import --quit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $godot --headless --path . -s res://addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $windowsDir = Join-Path $env:GITHUB_WORKSPACE 'build\windows'
+          New-Item -ItemType Directory -Force -Path $windowsDir | Out-Null
+          & $godot --headless --path . --export-release 'Windows Desktop' (Join-Path $windowsDir 'keep-clash.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path (Join-Path $windowsDir '*') -DestinationPath (Join-Path $env:GITHUB_WORKSPACE 'build\keep-clash-windows.zip') -CompressionLevel Optimal
+      - name: Upload portable build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keep-clash-windows-${{ github.ref_name }}
+          path: build/keep-clash-windows.zip
+          if-no-files-found: error
