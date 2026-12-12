@@ -1,6 +1,8 @@
 extends GutTest
 
 const ROUND_SCENE: PackedScene = preload("res://scenes/round.tscn")
+const ROUND_SCRIPT: GDScript = preload("res://scripts/round.gd")
+const MENU_SCRIPT: GDScript = preload("res://scripts/menu.gd")
 
 var _previous_profile: ProfileStore
 var _previous_settings: Dictionary
@@ -181,3 +183,19 @@ func test_couch_buttons_and_wrapped_effects_fit_a_small_window() -> void:
 		for z in [-16.0, 16.0]:
 			var point: Vector2 = arena._camera.unproject_position(Vector3(x, 0, z))
 			assert_lt(point.y, arena._footer.position.y, "wrapped status text must not cover the arena")
+
+
+func test_safe_area_insets_are_applied_and_empty_area_uses_minimum_margins() -> void:
+	assert_eq(ROUND_SCRIPT.calculate_safe_margins(Vector2i(800, 1280), Rect2i(20, 40, 760, 1200)),
+		Vector4(20, 40, 20, 40))
+	assert_eq(ROUND_SCRIPT.calculate_safe_margins(Vector2i(360, 800), Rect2i(0, 0, 0, 0)),
+		Vector4(12, 8, 12, 8))
+
+
+func test_menu_shows_platform_appropriate_input_prompts() -> void:
+	assert_string_contains(MENU_SCRIPT.input_prompt("Android", PackedStringArray()), "TOUCH")
+	assert_string_contains(MENU_SCRIPT.input_prompt("iOS", PackedStringArray()), "system back")
+	var desktop: String = MENU_SCRIPT.input_prompt("Windows", PackedStringArray(["D", "Right"]))
+	assert_string_contains(desktop, "KEYBOARD")
+	assert_string_contains(desktop, "GAMEPAD")
+	assert_string_contains(desktop, "D, Right")

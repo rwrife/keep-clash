@@ -885,15 +885,17 @@ func _layout_hud() -> void:
 
 
 func _hud_safe_margins() -> Vector4:
-	var safe := DisplayServer.get_display_safe_area()
-	var window := DisplayServer.window_get_size()
-	if safe.size == Vector2i(0, 0) or window.x <= 0:
+	return calculate_safe_margins(DisplayServer.window_get_size(), DisplayServer.get_display_safe_area())
+
+
+static func calculate_safe_margins(window_size: Vector2i, safe_area: Rect2i) -> Vector4:
+	if safe_area.size == Vector2i(0, 0) or window_size.x <= 0:
 		return Vector4(12, 8, 12, 8)
 	return Vector4(
-		maxf(12.0, float(safe.position.x)),
-		maxf(8.0, float(safe.position.y)),
-		maxf(12.0, float(window.x - (safe.position.x + safe.size.x))),
-		maxf(8.0, float(window.y - (safe.position.y + safe.size.y))))
+		maxf(12.0, float(safe_area.position.x)),
+		maxf(8.0, float(safe_area.position.y)),
+		maxf(12.0, float(window_size.x - (safe_area.position.x + safe_area.size.x))),
+		maxf(8.0, float(window_size.y - (safe_area.position.y + safe_area.size.y))))
 
 
 func _button(parent: Node, text: String, action: Callable) -> void:
